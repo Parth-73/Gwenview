@@ -74,6 +74,7 @@ public Q_SLOTS:
 
 protected:
     bool queryClose() override;
+    void changeEvent(QEvent *event) override;
     QSize sizeHint() const override;
     void showEvent(QShowEvent *) override;
     void resizeEvent(QResizeEvent *) override;

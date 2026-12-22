@@ -230,8 +230,6 @@ struct MainWindow::Private {
     MainPageId mCurrentMainPageId;
 
     QDateTime mFullScreenLeftAt;
-    QTimer *mFullScreenStateChangeTimer = nullptr;
-    bool mWasMinimized = false;
     uint screenSaverDbusCookie = 0;
 
     void setupContextManager()
@@ -421,33 +419,11 @@ struct MainWindow::Private {
         connect(mViewModeActionGroup, &QActionGroup::triggered, q, &MainWindow::setActiveViewModeAction);
 
         mFullScreenAction = KStandardAction::fullScreen(q, &MainWindow::toggleFullScreen, q, actionCollection);
-        // KToggleFullScreenAction reacts immediately to WindowStateChange. Some
-        // window managers briefly drop the fullscreen flag while minimizing,
-        // which would incorrectly invoke toggleFullScreen(false). Handle state
-        // changes after they settle instead, so minimize/restore is not treated
-        // as an explicit fullscreen exit.
+        // KToggleFullScreenAction reacts immediately to WindowStateChange.
+        // Some window managers temporarily clear the fullscreen flag when a
+        // fullscreen window is minimized. Handle restoration ourselves so that
+        // minimization is not interpreted as an explicit fullscreen exit.
         static_cast<KToggleFullScreenAction *>(mFullScreenAction)->setWindow(nullptr);
-        mFullScreenStateChangeTimer = new QTimer(q);
-        mFullScreenStateChangeTimer->setSingleShot(true);
-        mFullScreenStateChangeTimer->setInterval(200);
-        connect(mFullScreenStateChangeTimer, &QTimer::timeout, q, [this]() {
-            if (q->isMinimized()) {
-                mWasMinimized = true;
-                return;
-            }
-
-            if (mWasMinimized) {
-                mWasMinimized = false;
-                if (mFullScreenAction->isChecked() && !q->isFullScreen()) {
-                    KToggleFullScreenAction::setFullScreen(q, true);
-                }
-                return;
-            }
-
-            if (q->isFullScreen() != mFullScreenAction->isChecked()) {
-                mFullScreenAction->trigger();
-            }
-        });
         QList<QKeySequence> shortcuts = mFullScreenAction->shortcuts();
         shortcuts.append(QKeySequence(Qt::Key_F11));
         actionCollection->setDefaultShortcuts(mFullScreenAction, shortcuts);
@@ -2076,13 +2052,16 @@ void MainWindow::showEvent(QShowEvent *event)
 void MainWindow::changeEvent(QEvent *event)
 {
     KXmlGuiWindow::changeEvent(event);
-    if (event->type() == QEvent::WindowStateChange && d->mFullScreenStateChangeTimer) {
-        // Remember minimization immediately, even if the window is restored
-        // before the deferred state check runs.
-        if (isMinimized()) {
-            d->mWasMinimized = true;
-        }
-        d->mFullScreenStateChangeTimer->start();
+
+    if (event->type() == QEvent::WindowStateChange && d->mFullScreenAction && d->mFullScreenAction->isChecked() && !isMinimized()) {
+        // A window manager may remove the fullscreen flag while minimizing.
+        // Once the window is restored, put it back into fullscreen without
+        // toggling the action or pausing the slideshow.
+        QTimer::singleShot(0, this, [this]() {
+            if (!isMinimized() && d->mFullScreenAction->isChecked() && !isFullScreen()) {
+                KToggleFullScreenAction::setFullScreen(this, true);
+            }
+        });
     }
 }
 

@@ -32,7 +32,6 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 #include <QMenuBar>
 #include <QMouseEvent>
 #include <QShortcut>
-#include <QSignalBlocker>
 #include <QSplitter>
 #include <QStackedWidget>
 #include <QTimer>
@@ -231,6 +230,8 @@ struct MainWindow::Private {
     MainPageId mCurrentMainPageId;
 
     QDateTime mFullScreenLeftAt;
+    QTimer *mFullScreenStateChangeTimer = nullptr;
+    bool mWasMinimized = false;
     uint screenSaverDbusCookie = 0;
 
     void setupContextManager()
@@ -420,6 +421,33 @@ struct MainWindow::Private {
         connect(mViewModeActionGroup, &QActionGroup::triggered, q, &MainWindow::setActiveViewModeAction);
 
         mFullScreenAction = KStandardAction::fullScreen(q, &MainWindow::toggleFullScreen, q, actionCollection);
+        // KToggleFullScreenAction reacts immediately to WindowStateChange. Some
+        // window managers briefly drop the fullscreen flag while minimizing,
+        // which would incorrectly invoke toggleFullScreen(false). Handle state
+        // changes after they settle instead, so minimize/restore is not treated
+        // as an explicit fullscreen exit.
+        static_cast<KToggleFullScreenAction *>(mFullScreenAction)->setWindow(nullptr);
+        mFullScreenStateChangeTimer = new QTimer(q);
+        mFullScreenStateChangeTimer->setSingleShot(true);
+        mFullScreenStateChangeTimer->setInterval(200);
+        connect(mFullScreenStateChangeTimer, &QTimer::timeout, q, [this]() {
+            if (q->isMinimized()) {
+                mWasMinimized = true;
+                return;
+            }
+
+            if (mWasMinimized) {
+                mWasMinimized = false;
+                if (mFullScreenAction->isChecked() && !q->isFullScreen()) {
+                    KToggleFullScreenAction::setFullScreen(q, true);
+                }
+                return;
+            }
+
+            if (q->isFullScreen() != mFullScreenAction->isChecked()) {
+                mFullScreenAction->trigger();
+            }
+        });
         QList<QKeySequence> shortcuts = mFullScreenAction->shortcuts();
         shortcuts.append(QKeySequence(Qt::Key_F11));
         actionCollection->setDefaultShortcuts(mFullScreenAction, shortcuts);
@@ -2043,6 +2071,14 @@ void MainWindow::showEvent(QShowEvent *event)
     }
     d->mShowMenuBarAction->setChecked(menuBar()->isVisible());
     KXmlGuiWindow::showEvent(event);
+}
+
+void MainWindow::changeEvent(QEvent *event)
+{
+    KXmlGuiWindow::changeEvent(event);
+    if (event->type() == QEvent::WindowStateChange && d->mFullScreenStateChangeTimer) {
+        d->mFullScreenStateChangeTimer->start();
+    }
 }
 
 void MainWindow::resizeEvent(QResizeEvent *event)

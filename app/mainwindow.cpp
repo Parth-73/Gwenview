@@ -32,6 +32,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 #include <QMenuBar>
 #include <QMouseEvent>
 #include <QShortcut>
+#include <QSignalBlocker>
 #include <QSplitter>
 #include <QStackedWidget>
 #include <QTimer>
@@ -1675,6 +1676,16 @@ void MainWindow::leaveFullScreen()
 
 void MainWindow::toggleFullScreen(bool checked)
 {
+    // KToggleFullScreenAction observes WindowStateChange events. Some window
+    // managers temporarily clear the fullscreen state when a fullscreen
+    // window is minimized, which can look like a request to leave fullscreen.
+    // Minimizing the window should not exit fullscreen or stop the slideshow.
+    if (!checked && isMinimized()) {
+        const QSignalBlocker blocker(d->mFullScreenAction);
+        d->mFullScreenAction->setChecked(true);
+        return;
+    }
+
     setUpdatesEnabled(false);
     if (checked) {
         leaveSpotlightMode();
@@ -1706,12 +1717,7 @@ void MainWindow::toggleFullScreen(bool checked)
         const QModelIndex activeColorSchemeIndex = colorSchemeManager->indexForSchemeId(colorSchemeManager->activeSchemeId());
         colorSchemeManager->activateScheme(activeColorSchemeIndex);
 
-        // Minimizing a fullscreen window can cause the fullscreen state to be
-        // cleared temporarily. Do not interpret that as an explicit request to
-        // stop the slideshow.
-        if (!isMinimized()) {
-            d->mSlideShow->pause();
-        }
+        d->mSlideShow->pause();
         KToggleFullScreenAction::setFullScreen(this, false);
         menuBar()->setVisible(d->mShowMenuBarAction->isChecked());
         toolBar()->setVisible(d->mStateBeforeFullScreen.mToolBarVisible);

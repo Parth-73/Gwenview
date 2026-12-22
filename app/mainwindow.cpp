@@ -1706,7 +1706,12 @@ void MainWindow::toggleFullScreen(bool checked)
         const QModelIndex activeColorSchemeIndex = colorSchemeManager->indexForSchemeId(colorSchemeManager->activeSchemeId());
         colorSchemeManager->activateScheme(activeColorSchemeIndex);
 
-        d->mSlideShow->pause();
+        // Minimizing a fullscreen window can cause the fullscreen state to be
+        // cleared temporarily. Do not interpret that as an explicit request to
+        // stop the slideshow.
+        if (!isMinimized()) {
+            d->mSlideShow->pause();
+        }
         KToggleFullScreenAction::setFullScreen(this, false);
         menuBar()->setVisible(d->mShowMenuBarAction->isChecked());
         toolBar()->setVisible(d->mStateBeforeFullScreen.mToolBarVisible);

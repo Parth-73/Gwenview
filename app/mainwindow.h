@@ -26,7 +26,6 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 // KF
 #include <KXmlGuiWindow>
 
-class QEvent;
 class QModelIndex;
 
 class QUrl;
@@ -75,7 +74,6 @@ public Q_SLOTS:
 
 protected:
     bool queryClose() override;
-    void changeEvent(QEvent *event) override;
     QSize sizeHint() const override;
     void showEvent(QShowEvent *) override;
     void resizeEvent(QResizeEvent *) override;

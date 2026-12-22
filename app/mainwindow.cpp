@@ -2077,6 +2077,11 @@ void MainWindow::changeEvent(QEvent *event)
 {
     KXmlGuiWindow::changeEvent(event);
     if (event->type() == QEvent::WindowStateChange && d->mFullScreenStateChangeTimer) {
+        // Remember minimization immediately, even if the window is restored
+        // before the deferred state check runs.
+        if (isMinimized()) {
+            d->mWasMinimized = true;
+        }
         d->mFullScreenStateChangeTimer->start();
     }
 }

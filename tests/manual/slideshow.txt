@@ -1,12 +1,12 @@
-name: slideshow/minimize_fullscreen
+name: slideshow/windowed_minimize
 description:
  1. Open a folder containing at least three images.
- 2. Start the fullscreen slideshow.
-    => The slideshow starts and the "Pause Slideshow" action is available.
- 3. Minimize the Gwenview window and leave it minimized for at least two slideshow intervals.
- 4. Restore the Gwenview window.
-    => Fullscreen mode is restored and the slideshow has continued to advance.
-    => The slideshow is still running (the action says "Pause Slideshow").
- 5. Explicitly exit fullscreen mode.
-    => The slideshow pauses, preserving the existing behavior for an intentional
-       exit from fullscreen.
+ 2. Start the slideshow without entering fullscreen mode.
+    => Images advance in the normal Gwenview window.
+ 3. Double-click the background around the image to show the slideshow options toolbar.
+    => Slideshow options are accessible while windowed.
+ 4. Minimize Gwenview and leave it minimized for at least two slideshow intervals.
+ 5. Restore Gwenview.
+    => The slideshow is still running and has advanced to later images.
+ 6. Explicitly pause the slideshow.
+    => The slideshow stops advancing.
